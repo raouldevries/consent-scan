@@ -56,6 +56,13 @@ four letters are present, say so in the report and rely on `gcs` and
 | `l` | none | none | Consent Mode not set for this type |
 | `m` | none | denied | update without default: default missing |
 | `n` | none | granted | update without default: default missing |
+
+`m` and `n` on every page, with `l` on the first page before the choice,
+is the Cookiebot signature when the site never added the default snippet:
+the CMP pushes its stored update before GTM on later pages, so those pages
+behave (cookieless after Reject, granted after Accept), but the first page
+fires with no consent state and sets cookies. The finding is the missing
+default and the load order, not the later pages.
 | `p` | denied | none | correct state before the visitor chooses |
 | `q` | denied | denied | correct state after Reject |
 | `r` | denied | granted | correct state after Accept |

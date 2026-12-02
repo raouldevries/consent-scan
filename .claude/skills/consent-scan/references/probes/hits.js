@@ -11,7 +11,7 @@
     [/\/g\/collect|analytics\.google\.com/, 'GA4'],
     [/googletagmanager\.com\/(gtm\.js|gtag\/js|gtag\/destination)/, 'Google tag loader'],
     [/\/ccm\/collect|\/ccm\/s\/collect|\/rmkt\/collect|pagead\/conversion|pagead\/viewthroughconversion|pagead\/1p-user-list|googleadservices\.com|doubleclick\.net/, 'Google Ads'],
-    [/facebook\.com\/tr|facebook\.net\/signals|fbevents\.js|facebook\.com\/privacy_sandbox|\.a\.run\.app\/events\?cee=/, 'Meta'],
+    [/facebook\.com\/tr|facebook\.net\/signals|fbevents\.js|facebook\.com\/privacy_sandbox|\/events\?cee=no|capi-automation\.s3|capiParamBuilder/, 'Meta'],
     [/bat\.bing\.com/, 'Microsoft Ads UET'],
     [/clarity\.ms/, 'Microsoft Clarity'],
     [/licdn\.com|ads\.linkedin\.com/, 'LinkedIn'],

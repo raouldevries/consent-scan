@@ -39,7 +39,8 @@ Server-side tagging: a first-party subdomain that answers `/g/collect` (own sGTM
 | `connect.facebook.net/<locale>/fbevents.js` | Meta pixel library | marketing | loading alone is not a hit, but `fbq('init')` sets `_fbp` |
 | `facebook.com/tr/?id=<pixel>&ev=` or POST to `facebook.com/tr` | Meta pixel hit | marketing | `id`, `ev` (PageView, ViewContent, Lead), `dl`, `fbp`, `fbc`, `eid` |
 | `facebook.com/privacy_sandbox/pixel/` | Meta pixel attribution | marketing | |
-| `POST *.a.run.app/events?cee=no` with `fb.pixel_id` and `fb.fbp` in the body | Meta pixel "auto web details" companion endpoint (`ob3_plugin` event ids), hosted on Google Cloud Run | marketing | the body also carries the page title and description |
+| `POST <random host>/events?cee=no` with `fb.pixel_id` and `fb.fbp` in the body; hosts seen on Google Cloud Run (`*.a.run.app`) and AWS (`*.ecs.us-east-1.on.aws`) | Meta pixel "auto web details" companion endpoint (`ob3_plugin` event ids) | marketing | the body also carries the page title and description |
+| `capi-automation.s3.us-east-2.amazonaws.com/public/client_js/capiParamBuilder/` | Meta Conversions API parameter builder, loaded by the pixel when `optin_meta_enabled_capi=true` | marketing | |
 | `facebook.com/tr/?…&ev=SubscribedButtonClick` | Meta pixel automatic events: every button click, including the consent banner's own buttons | marketing | fires as long as the pixel is loaded |
 | `connect.facebook.net/signals/config/` | Pixel config | marketing | |
 
@@ -82,7 +83,7 @@ Identify the CMP from scripts and cookies; the report names it.
 
 | Pattern | CMP | Consent cookie or storage |
 |---|---|---|
-| `consent.cookiebot.com/uc.js`, `consentcdn.cookiebot.com` | Cookiebot (Usercentrics) | cookie `CookieConsent`, JS `window.Cookiebot.consent` |
+| `consent.cookiebot.com/uc.js`, `consentcdn.cookiebot.com` | Cookiebot (Usercentrics) | cookie `CookieConsent`, JS `window.Cookiebot.consent`; `data-blockingmode="manual"` on the script tag means Cookiebot blocks nothing itself; it pushes `consent update` commands plus `ads_data_redaction` and `cookie_consent_<category>` events, but the site must add the `consent default` snippet above the GTM snippet itself |
 | first-party `/wp-content/plugins/complianz-gdpr/` | Complianz (WordPress) | cookies `cmplz_consented_services`, `cmplz_marketing`, `cmplz_statistics`, `cmplz_preferences`, `cmplz_functional`, `cmplz_banner-status`, `cmplz_policy_id` |
 | `cdn-cookieyes.com`, `cookieyes.com` | CookieYes | cookie `cookieyes-consent` |
 | `cdn.cookielaw.org`, `optanon` | OneTrust | cookies `OptanonConsent`, `OptanonAlertBoxClosed`, JS `OptanonActiveGroups` |
