@@ -19,6 +19,41 @@ changes a site or an account. The only clicks are the consent banner buttons
 and one internal navigation link. It is a technical scan of observed
 behaviour, not legal advice. Only scan sites you own or are allowed to test.
 
+## At a glance
+
+Claude Code runs the skill and drives a clean Chrome through Google's Chrome
+DevTools MCP. Nothing is installed on the site and your own browser profile
+is never used.
+
+```mermaid
+flowchart LR
+    CC["Claude Code<br/>runs the skill"] --> MCP["Chrome DevTools MCP"] --> CH["Clean Chrome<br/>throwaway profile"] --> SITE["The website"]
+    CH -.->|"network log, cookies,<br/>dataLayer, banner"| CC
+```
+
+Every scan is three visits. Reject and Accept each get their own check on a
+second page, because a choice that does not stick is as bad as no choice.
+
+```mermaid
+flowchart TD
+    subgraph A["Phase A: fresh load"]
+        direction LR
+        A1["Load the site with no consent<br/>in a clean browser context"] --> A2["Record tracker hits, cookies,<br/>consent default, GTM tag<br/>inventory and the banner"]
+    end
+    subgraph B["Phase B: Reject"]
+        direction LR
+        B1["Click Reject<br/>in the same context"] --> B2["New hits or cookies?<br/>Consent update all denied?"] --> B3["Open a second page:<br/>does the choice stick?"]
+    end
+    subgraph C["Phase C: Accept"]
+        direction LR
+        C1["Click Accept<br/>in a fresh context"] --> C2["GA4, Ads and Meta fire with<br/>gcs=G111 and gcd letters r?"] --> C3["Open a second page:<br/>still granted?"]
+    end
+    A --> B
+    A --> C
+    B --> R["Report<br/>findings by severity, each with<br/>evidence and a fix"]
+    C --> R
+```
+
 ## Example
 
 [reports/kuuma.nl-2026-12-02.md](reports/kuuma.nl-2026-12-02.md) is a real
