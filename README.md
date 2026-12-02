@@ -1,30 +1,117 @@
 # consent-scan
 
-A Claude Code skill that scans a website for tracking and consent issues by reading Chrome DevTools.
+A Claude Code skill that audits a website's cookie consent and tracking setup.
+It drives a clean Chrome through Google's Chrome DevTools MCP, loads the site
+three times (fresh, after Reject, after Accept) and writes a report with
+findings by severity and the evidence behind each one.
 
-## Goal
+It answers the questions a marketer or privacy officer actually asks:
 
-Run one command against a URL and get a report on:
+- Which trackers and cookies fire before anyone has consented?
+- Does Reject really stop GA4, Google Ads, Meta and the others, also on the next page?
+- Does Accept fire them with the right Consent Mode state (`gcs`, `gcd`)?
+- Is the Consent Mode v2 default complete (all four parameters) and set before the first tag?
+- Is GA4 tagged twice, or is there a hardcoded gtag next to GTM?
+- Does the banner offer Reject on the first layer, without pre-ticked boxes?
 
-- Trackers and cookies that fire before consent
-- Whether Reject actually blocks marketing and analytics hits
-- Whether Accept fires the expected tags with the consent state updated
-- Google Consent Mode v2: default state, all four parameters, gcs/gcd on GA4 and Ads hits
-- GTM and GA4 hygiene: duplicate tags, hardcoded gtag next to GTM
-- Banner problems: no reject option, pre-ticked boxes
+The scan is read only. It never logs in, submits a form, buys anything or
+changes a site or an account. The only clicks are the consent banner buttons
+and one internal navigation link. It is a technical scan of observed
+behaviour, not legal advice. Only scan sites you own or are allowed to test.
 
-## Approach
+## Example
 
-- Chrome DevTools MCP (`chrome-devtools-mcp`) for network requests with full details, console and scripts, in a clean Chrome instance per scan
-- Claude in Chrome as a fallback where needed
-- Flow: fresh load with no consent → Reject → fresh load → Accept → report
+[reports/kuuma.nl-2026-12-02.md](reports/kuuma.nl-2026-12-02.md) is a real
+report: summary table, setup found, findings from Critical to Info with
+evidence and a fix per finding, and the raw observations per phase.
+
+## Requirements
+
+- [Claude Code](https://claude.com/claude-code)
+- Google Chrome (stable)
+- Node.js 20 or newer, for `npx`
+- The Chrome DevTools MCP server, registered once per machine:
+
+  ```bash
+  claude mcp add chrome-devtools --scope user -- npx chrome-devtools-mcp@latest --isolated=true
+  ```
+
+  `--isolated=true` gives every scan a throwaway Chrome profile, so your own
+  browser profile and logins are never touched. Start a new Claude Code
+  session after adding it: the tools (`mcp__chrome-devtools__*`) only load in
+  sessions started after the install.
+
+## Run a scan
+
+The simplest way is to work inside this repository, where the skill is a
+project skill:
+
+```bash
+git clone <repo-url> consent-scan
+cd consent-scan
+claude
+```
+
+Then ask for a scan:
+
+```
+/consent-scan https://example.com
+```
+
+or in plain words: "run a consent scan on https://example.com". Claude reads
+the skill, runs the three phases (a few minutes) and writes
+`reports/<host>-<date>.md`. Optional inputs: a second internal page for the
+persistence check, and the banner's button labels if the site is not in Dutch
+or English.
+
+### Use the skill in another project
+
+Copy or symlink `.claude/skills/consent-scan` into that project's
+`.claude/skills/`, or into `~/.claude/skills/` to have it in every project.
+The DevTools MCP only reads files inside the current project, so when the
+skill lives elsewhere Claude first copies the probe files into
+`.scan-tmp/probes/`. The skill tells itself how; you do not need to do
+anything.
+
+## What is in the box
+
+| Path | Purpose |
+|---|---|
+| `.claude/skills/consent-scan/SKILL.md` | The procedure: three phases, twelve checks, severity rubric, pitfalls |
+| `references/probes/*.js` | Small scripts Claude runs in the page: tracker hits, cookies and storage, `dataLayer` consent state, tag inventory, banner controls, TCF, click fallbacks |
+| `references/probes.md` | What each probe returns and how to call it |
+| `references/trackers.md` | URL patterns and cookie names per vendor, CMP fingerprints, GTM template ids |
+| `references/consent-mode.md` | How to read `gcs` and `gcd`, what Consent Mode v2 requires, expected values per phase |
+| `references/report-template.md` | Report layout and severity rubric |
+| `reports/` | Scan reports |
+
+## How it works
+
+1. **Phase A, fresh load.** Opens the site in an isolated browser context
+   with no cookies. Records every third-party host, every tracker hit with its
+   consent parameters, cookies set by JavaScript and by `Set-Cookie` headers,
+   the `dataLayer` consent default and the Google tag's internal consent
+   state, the GTM container's tag inventory, and the banner's buttons and
+   checkboxes.
+2. **Phase B, Reject.** Clicks reject in the same context, checks for new
+   hits and cookies, then opens a second page to see whether the choice
+   sticks.
+3. **Phase C, Accept.** The same in a fresh context, expecting GA4, Ads and
+   Meta to fire with granted state and the usual cookies.
+4. **Report.** Findings ordered Critical, High, Medium, Low, Info, one per
+   root cause, each with the request URL, cookie name or parameter that
+   proves it and a one-sentence fix.
 
 ## Status
 
-- 2026-12-02: folder created. Chrome DevTools MCP 1.15.0 installed at user scope with `claude mcp add chrome-devtools --scope user -- npx chrome-devtools-mcp@latest --isolated=true`.
-- 2026-12-02: skill written in `.claude/skills/consent-scan/`: `SKILL.md` plus references for the probes, tracker patterns, Consent Mode decoding and the report template.
-- 2026-12-02: first real run on kuuma.nl, report in `reports/kuuma.nl-2026-12-02.md`. The run fixed the skill in four places: saved request bodies must stay inside the working directory, `gcd` decoding handles the five-letter shape, the banner probe reports button size and fill, and the tracker table gained the newer Google Ads endpoints and server-side tagging cookies.
+Version 0.1. Tested on one site (WordPress, Complianz, GTM with GA4, Google
+Ads, Meta pixel, Microsoft Ads UET, server-side tagging). Not yet exercised:
+banners in shadow DOM or cross-origin iframes, IAB TCF consent strings, sites
+in other languages than Dutch and English. When a check misfires on a new
+site, fix the skill files, not the report.
 
-- 2026-12-02, second pass: probes moved to `references/probes/*.js` and run with `sourcePath`, a `hits` probe reads tracker requests from the resource timing buffer, snapshots are saved to a file and grepped, the GTM container grep became a step, Phase C runs alongside Phase B, and the wait probe stops as soon as the network is quiet. Verified against kuuma.nl.
+## Contributing
 
-Next: run it on a second site with a different CMP, then move the skill into the dotfiles skills folder so it is available in every project.
+Keep `SKILL.md` the procedure and the references the facts. Add new vendors to
+`trackers.md` and, if their requests should show up in the hits probe, to the
+pattern list in `probes/hits.js`. Run `node --check` on any probe you change.
