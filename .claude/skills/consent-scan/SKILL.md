@@ -55,8 +55,8 @@ parameter value, cookie name).
 Read these before the scan. They hold the exact snippets and tables; keep
 SKILL.md as the procedure.
 
-- `references/probes.md`: the `evaluate_script` functions. Paste them as
-  written; they return compact JSON.
+- `references/probes.md`: the `evaluate_script` probes, one file each under
+  `references/probes/`, run with `sourcePath`; they return compact JSON.
 - `references/trackers.md`: URL patterns and cookie names per vendor and
   category, plus CMP fingerprints.
 - `references/consent-mode.md`: how to decode `gcs` and `gcd`, what
@@ -69,80 +69,106 @@ Each phase runs in its own isolated browser context (`new_page` with
 `isolatedContext`), so cookies and storage never leak between phases. Tool
 names below are the short names of `mcp__chrome-devtools__<name>`.
 
-Keep context small. Never paste raw request lists, snapshots or `dataLayer`
-dumps into the report. Extract what the checks need and move on. Use
-`pageSize: 100` on `list_network_requests` and page through with `pageIdx`.
-When the list is long, drop `stylesheet` and `font` with `resourceTypes`;
-keep `image`, because Meta `/tr` and other pixels are images.
+Probes run from files. Call `evaluate_script` with `sourcePath` set to the
+probe's path under `references/probes/` (probes.md has the exact call and
+the copy step for a skill installed outside the project) and
+`waitForStableDom: false`, except for the two click probes. Never paste
+probe source into the call.
 
-`get_network_request` returns the full response body inline. For the
-document, `gtm.js` and any other large body pass `responseFilePath` with a
-path inside the working directory, for example
+Keep context small. Never paste raw request lists, snapshots or `dataLayer`
+dumps into the report. The **hits** probe replaces reading the request list
+for classification. `list_network_requests` is only for finding a `reqid`
+when you need headers or a POST body; then pass `resourceTypes`
+`["document", "script", "xhr", "fetch", "ping", "other"]` and
+`pageSize: 100`. `get_network_request` returns the full response body
+inline, so for the document, `gtm.js` and any other large body pass
+`responseFilePath` with a path inside the working directory, for example
 `.scan-tmp/<phase>-<reqid>.network-response`. The MCP refuses paths outside
-its workspace root, so the session scratchpad does not work. Grep the saved
-files for ids (`G-`, `AW-`, pixel ids) and delete `.scan-tmp` before
-committing.
+its workspace root, so the session scratchpad does not work. Snapshots go to
+a file the same way (`take_snapshot` with `filePath`). Delete `.scan-tmp`
+before committing.
+
+Phase C does not depend on Phase B. Start it right after the Reject click
+and run the two persistence checks side by side.
 
 ### Phase A: fresh load, no consent
 
 1. `new_page` with `url` and `isolatedContext: "scan-a"`. Note the `pageId`.
-2. Wait for delayed tags: `evaluate_script` with the **wait** probe
-   (`waitForStableDom: false`).
-3. `list_network_requests`. Classify every third-party host with
-   trackers.md into marketing, analytics, CMP, functional or unknown.
-   Record the highest `reqid` as the Phase A boundary.
-4. For every marketing or analytics hit (GA4 `/g/collect`, Google Ads
-   conversion or remarketing, Meta `/tr`, LinkedIn, TikTok, Clarity, Bing,
-   Hotjar, and so on): `get_network_request` with its `reqid`. Extract from
-   the URL and POST body: `tid`, `en`, `gcs`, `gcd`, `dma`, `dma_cps`,
-   `npa`; for Meta `id` and `ev`. GA4 batches several events in one POST
-   body, one per line. Note response `Set-Cookie` headers.
-5. Check `Set-Cookie` on the other responses too (first and third party).
-   These are the HttpOnly cookies JavaScript cannot see. Sampling is fine:
-   prioritise the document request, tracker responses and anything on a
-   consent or tracking host.
+2. Run the **wait** probe.
+3. Run the **hits** probe. It lists every third-party host with a request
+   count and every tracker request with vendor, path and the parameters
+   that matter (`en`, `tid`, `id`, `ev`, `gcs`, `gcd`, `gcu`, `npa`,
+   `auid`). Classify hosts it did not name with trackers.md; the rest go
+   under unknown. Note `resources`: hits with `i` at or above it later are
+   new.
+4. `list_network_requests` with the resource type filter above, to get the
+   `reqid` of the document, `gtm.js` and each tracker hit. Then
+   `get_network_request`: tracker hits inline (small bodies; GA4 batches
+   several events in one POST body, one per line), the document and
+   `gtm.js` with `responseFilePath` into `.scan-tmp/`. Read the
+   `Set-Cookie` response headers; these are the HttpOnly cookies
+   JavaScript cannot see. Sample the rest, consent and tracking hosts first.
+5. Grep the saved `gtm.js` for the tag inventory. It names the GA4, Ads and
+   pixel ids before any consent click and shows which tag templates the
+   container holds (table in trackers.md):
+
+   ```bash
+   grep -oE '"(G|AW|GT|DC|UA)-[A-Z0-9]{6,}"' .scan-tmp/a-gtm.network-response | sort | uniq -c
+   grep -oE '"function":"__[a-z_0-9]+"' .scan-tmp/a-gtm.network-response | sort | uniq -c
+   grep -oiE 'fbq\(|fbevents|bat\.bing|clarity\.ms|hotjar|licdn|tiktok|cmplz|Cookiebot|Optanon' .scan-tmp/a-gtm.network-response | sort | uniq -c
+   grep -oE '[0-9]{15,16}' .scan-tmp/a-gtm.network-response | sort -u | head
+   ```
+
+   The last line lists Meta pixel ids (15 or 16 digits).
 6. Run the **storage**, **consent**, **tags** and **banner** probes. Run
    **tcf** only if the tags probe reports `tcf: true`.
-7. `take_snapshot`. Identify the banner: accept, reject and settings
-   controls, whether reject is on the first layer, checkboxes and their
-   state. No visible banner is itself a finding (the scan runs from the
-   Netherlands, so geo-gating is no excuse).
+7. `take_snapshot` with `filePath: ".scan-tmp/a-snapshot.txt"`, then:
+
+   ```bash
+   grep -nE 'dialog|button' .scan-tmp/a-snapshot.txt | head -20
+   grep -nA6 ' navigation' .scan-tmp/a-snapshot.txt | head -8
+   ```
+
+   The first gives the banner's accept, reject and settings `uid`s, the
+   second the main navigation links for the persistence check. The banner
+   probe already told you whether reject is on the first layer, the button
+   styles and the checkbox states. No visible banner is itself a finding
+   (the scan runs from the Netherlands, so geo-gating is no excuse).
 
 ### Phase B: Reject (same context as Phase A)
 
-1. Click the reject-all control using its `uid` from the latest snapshot.
-   Dutch labels: Weigeren, Alles weigeren, Alleen noodzakelijk, Alleen
-   functioneel, Niet akkoord. English: Reject all, Decline, Deny, Only
-   necessary. If reject exists only behind a settings or preferences
-   button, open it and reject or save without ticking anything, and record
-   the extra step as a finding. If the snapshot shows no clickable button
-   (banner in a shadow root), use the **clickByText** probe.
-2. Run the **wait** probe. `list_network_requests` again and look only at
-   `reqid` values above the Phase A boundary. `get_network_request` on any
-   tracker hit among them.
-3. Re-run the **storage** and **consent** probes. Expect a consent `update`
-   with every type denied and no new marketing or analytics cookies.
-4. Persistence: `navigate_page` (type `url`) to the second internal page
-   in the same context. Run **wait**, then `list_network_requests` (a new
-   navigation, so the list starts fresh). Classify. Expect no banner, no
-   tracker hits beyond cookieless pings with `gcs=G100`, and a stored
-   consent cookie that says denied.
+1. Click the reject-all control: `click` with its `uid`, or the
+   **clickReject** probe, which finds the button by Dutch or English label
+   through shadow roots. If reject exists only behind a settings or
+   preferences button, open it and reject or save without ticking anything,
+   and record the extra step as a finding. For a banner in a cross-origin
+   iframe only the snapshot `uid` works.
+2. Start Phase C now (step C1) in its own context, then come back here.
+3. Run **wait**, then **hits**. New hits are those with `i` at or above the
+   Phase A `resources` count. `get_network_request` any new tracker hit
+   whose POST body or headers you need.
+4. Re-run **storage** and **consent**. Expect a consent `update` with every
+   type denied and no new marketing or analytics cookies.
+5. Persistence: `navigate_page` (type `url`) to the second internal page in
+   the same context. Run **wait**, **hits**, **storage** and **banner**.
+   Expect no banner, no tracker hits beyond cookieless pings with
+   `gcs=G100`, and a stored consent cookie that says denied.
 
 ### Phase C: Accept (fresh context)
 
 1. `new_page` with `url` and `isolatedContext: "scan-c"`. Run **wait**,
-   `take_snapshot`, and record the boundary `reqid` from
-   `list_network_requests`.
-2. Click accept-all. Dutch labels: Accepteren, Alles accepteren, Akkoord,
-   Alles toestaan, Ik ga akkoord. English: Accept all, Allow all, Agree,
-   I accept.
-3. Run **wait**. `list_network_requests`, keep `reqid` above the boundary,
-   `get_network_request` on GA4, Ads and Meta hits. Expect `gcs=G111`,
-   `gcd` letters `r` for all four types, Meta `/tr?...ev=PageView`, and the
+   then **hits** for the boundary `resources` count, then `take_snapshot`
+   to `.scan-tmp/c-snapshot.txt` and grep it as in A7 for the accept `uid`.
+2. Click accept-all: `click` with the `uid`, or the **clickAccept** probe.
+3. Run **wait**, then **hits**. Keep hits with `i` at or above the boundary.
+   `get_network_request` the GA4 hits (POST bodies, `Set-Cookie` from a
+   server-side host) and anything the hits probe could not parse. Expect
+   `gcs=G111`, `gcd` letters `r`, Meta `/tr?...ev=PageView`, and the
    cookies `_ga`, `_ga_<id>`, `_gcl_au`, `_fbp` where those vendors exist.
-4. Re-run **storage**, **consent** and **tags** probes.
-5. Persistence: navigate to the second page in the same context, wait, list
-   requests. Expect hits with granted state and the consent cookie present.
+4. Re-run **storage**, **consent** and **tags**.
+5. Persistence: navigate to the second page in the same context, run
+   **wait**, **hits**, **storage** and **banner**. Expect hits with granted
+   state, the consent cookie present and no banner.
 
 ### Wrap up
 
@@ -152,8 +178,8 @@ committing.
 2. If a check gave a result that contradicts the others (for example no GA4
    hit at all on a site that clearly loads GTM), reload once in the same
    context before concluding, and say in the report that you did.
-3. Optionally `close_page` the scan pages. The profile is deleted when the
-   MCP exits.
+3. `close_page` the scan pages and delete `.scan-tmp`. The profile is
+   deleted when the MCP exits.
 
 ## Checks and severity
 
@@ -185,9 +211,12 @@ advice; say so once in the report and keep legal remarks to the facts.
   A `gtag/js?id=G-…` script element without `&gtm=` is a hardcoded install.
 - Server-side tagging shows as first-party hosts with `/g/collect`, `/gtm.js`
   or `/gtag/js` paths. Treat them as GA4 and GTM.
-- `list_network_requests` covers requests since the last navigation. Use the
-  `reqid` boundary to separate before and after a click, and expect the list
-  to reset after `navigate_page`.
+- `list_network_requests` and the hits probe cover requests since the last
+  navigation; both reset after `navigate_page`. Use the hits probe's `i`
+  against the earlier `resources` count to separate before and after a
+  click. `get_network_request` with an old `reqid` still returns request and
+  response headers after a navigation, but the response body is gone, so
+  fetch bodies before you navigate.
 - A cookieless ping before consent (`gcs=G100`, no cookies) is Consent Mode
   advanced behaviour by design. Report it as Low with the policy note from
   consent-mode.md, not as a tracker firing with consent.

@@ -4,6 +4,8 @@ Save as `reports/<host>-<YYYY-MM-DD>.md`. Replace everything in angle
 brackets. Keep each evidence line to one request URL (query string trimmed
 to the relevant params), one cookie name, or one parameter value. Leave out
 sections that have nothing to say rather than writing "none".
+Never write the scanning machine's IP address, client ids or cookie values
+into the report; write `<visitor IP>` and cookie names only.
 
 ```markdown
 # Consent scan: <host>

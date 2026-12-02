@@ -105,6 +105,28 @@ Identify the CMP from scripts and cookies; the report names it.
 If a `__tcfapi` function exists the CMP implements IAB TCF v2; run the tcf
 probe and report `gdprApplies`, `eventStatus` and the purpose consents.
 
+## GTM container templates
+
+The `"function":"__…"` ids in a saved `gtm.js` say which tag types the
+container holds, before any consent click. Grep for them in Phase A.
+
+| Id | Tag |
+|---|---|
+| `__googtag` | Google tag (GA4 or Ads configuration) |
+| `__gaawe` | GA4 event |
+| `__awct` | Google Ads conversion tracking |
+| `__sp` | Google Ads remarketing |
+| `__gclidw` | Conversion linker |
+| `__awec`, `__awud` | Google Ads enhanced conversions or user-provided data |
+| `__baut` | Microsoft Ads UET |
+| `__flc`, `__fls` | Floodlight counter and sales |
+| `__ua` | Universal Analytics (legacy) |
+| `__html` | Custom HTML; Meta, LinkedIn and TikTok pixels usually live here |
+| `__img` | Custom image pixel |
+| `__cvt_<n>` | Community gallery template; the number does not say which |
+| `__paused` | Wrapper around a paused tag |
+| `__v`, `__u`, `__e`, `__jsm`, `__smm`, `__tg`, `__evl`, `__f`, `__gtcs` | Variables and triggers, not tags |
+
 ## Categorising first-party requests
 
 Requests to the site's own host are functional unless the path matches a GA4,
