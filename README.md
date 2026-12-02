@@ -137,6 +137,22 @@ anything.
    root cause, each with the request URL, cookie name or parameter that
    proves it and a one-sentence fix.
 
+## Why Chrome DevTools MCP
+
+- Google's official `chrome-devtools-mcp` launches a clean Chrome per scan
+  and exposes the full request: request and response headers (`Set-Cookie`
+  included), POST bodies and therefore HttpOnly cookies. Those are the
+  cookies that matter most in a consent audit.
+- The Claude in Chrome extension was considered and rejected for the scan
+  itself. It can read request URLs, the console and page JavaScript, but not
+  headers, POST bodies or HttpOnly cookies, so its results would miss exactly
+  that.
+- No existing skill did this end to end. Three were used for check ideas
+  only: the GTM skill in thatrebeccarae/claude-marketing (container audit,
+  Consent Mode default at Consent Initialization), DataGrail's Privacy Risk
+  Audit (privacy law report from page source) and quality-max's Cookie and
+  Privacy Scan (Playwright, what is set before Accept).
+
 ## Status
 
 Version 0.1. Tested on one site (WordPress, Complianz, GTM with GA4, Google
