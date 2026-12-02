@@ -205,6 +205,9 @@ advice; say so once in the report and keep legal remarks to the facts.
 
 - `click` takes a `uid` from the latest `take_snapshot`. Take a new snapshot
   after anything changes on the page.
+- An `aria-modal` banner hides the rest of the page from the snapshot, so
+  the navigation grep finds nothing. Take the second page from the saved
+  document instead: `grep -oE 'href="/[a-z0-9/-]+"' .scan-tmp/a-1-document.network-response | sort | uniq -c | sort -rn | head`.
 - `wait_for` matches case-sensitively. Use the wait probe for timing and the
   snapshot for finding things.
 - GTM-loaded Google tag URLs look like `gtag/js?id=G-…&l=dataLayer&cx=c&gtm=…`.

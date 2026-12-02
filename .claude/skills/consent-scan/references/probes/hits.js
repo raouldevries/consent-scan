@@ -7,10 +7,11 @@
   const own = labels.slice(-sld).join('.');
   const patterns = [
     [/stats\.g\.doubleclick\.net\/g\/collect|\/g\/s\/collect|ads\/ga-audiences|td\.doubleclick\.net\/td\/ga/, 'GA4 Google Signals'],
-    [/\/g\/collect|google-analytics\.com\/collect|analytics\.google\.com/, 'GA4'],
+    [/google-analytics\.com\/(j\/|r\/)?collect\?v=1|\/collect\?v=1/, 'Universal Analytics (legacy)'],
+    [/\/g\/collect|analytics\.google\.com/, 'GA4'],
     [/googletagmanager\.com\/(gtm\.js|gtag\/js|gtag\/destination)/, 'Google tag loader'],
     [/\/ccm\/collect|\/ccm\/s\/collect|\/rmkt\/collect|pagead\/conversion|pagead\/viewthroughconversion|pagead\/1p-user-list|googleadservices\.com|doubleclick\.net/, 'Google Ads'],
-    [/facebook\.com\/tr|facebook\.net\/signals|fbevents\.js|facebook\.com\/privacy_sandbox/, 'Meta'],
+    [/facebook\.com\/tr|facebook\.net\/signals|fbevents\.js|facebook\.com\/privacy_sandbox|\.a\.run\.app\/events\?cee=/, 'Meta'],
     [/bat\.bing\.com/, 'Microsoft Ads UET'],
     [/clarity\.ms/, 'Microsoft Clarity'],
     [/licdn\.com|ads\.linkedin\.com/, 'LinkedIn'],

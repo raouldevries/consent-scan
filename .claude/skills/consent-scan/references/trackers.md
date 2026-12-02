@@ -8,7 +8,7 @@ Patterns are substrings of the request URL unless marked as a path.
 
 | Pattern | What | Category | Key params and cookies |
 |---|---|---|---|
-| `googletagmanager.com/gtm.js?id=GTM-` | GTM container | tag manager | container id in `id` |
+| `googletagmanager.com/gtm.js?id=GTM-` | GTM container | tag manager | container id in `id`; Drupal's google_tag module loads it from `/sites/default/files/google_tag/<id>/google_tag.script.js` |
 | `googletagmanager.com/gtag/js?id=` | Google tag (gtag.js) | tag loader | `&gtm=` present means GTM loaded it (current form `?id=…&cx=c&gtm=…`); absent means hardcoded |
 | `googletagmanager.com/gtag/destination?id=` | Ads or GA4 destination loaded by GTM | tag loader | `id` AW- or G- |
 | path `/g/collect` on `google-analytics.com`, `analytics.google.com`, `region1.*`, or any first-party host | GA4 hit | analytics | `tid` (G-), `en` (event), `cid`, `sid`, `gcs`, `gcd`, `dma`, `dma_cps`, `npa`. POST body holds extra events, one per line |
@@ -39,6 +39,8 @@ Server-side tagging: a first-party subdomain that answers `/g/collect` (own sGTM
 | `connect.facebook.net/<locale>/fbevents.js` | Meta pixel library | marketing | loading alone is not a hit, but `fbq('init')` sets `_fbp` |
 | `facebook.com/tr/?id=<pixel>&ev=` or POST to `facebook.com/tr` | Meta pixel hit | marketing | `id`, `ev` (PageView, ViewContent, Lead), `dl`, `fbp`, `fbc`, `eid` |
 | `facebook.com/privacy_sandbox/pixel/` | Meta pixel attribution | marketing | |
+| `POST *.a.run.app/events?cee=no` with `fb.pixel_id` and `fb.fbp` in the body | Meta pixel "auto web details" companion endpoint (`ob3_plugin` event ids), hosted on Google Cloud Run | marketing | the body also carries the page title and description |
+| `facebook.com/tr/?…&ev=SubscribedButtonClick` | Meta pixel automatic events: every button click, including the consent banner's own buttons | marketing | fires as long as the pixel is loaded |
 | `connect.facebook.net/signals/config/` | Pixel config | marketing | |
 
 Cookies: `_fbp` (first party, set by fbevents.js), `_fbc` (click id), `fr`, `datr` (facebook.com, third party). Meta has no cookieless consent mode; a `/tr` hit before consent is a tracker firing without consent. `fbq('consent','revoke')` exists but is rarely used; CMPs usually block the pixel tag instead.
@@ -99,6 +101,7 @@ Identify the CMP from scripts and cookies; the report names it.
 | `policy.app.cookieinformation.com` | Cookie Information | cookie `CookieInformationConsent` |
 | `cdn.consentmanager.net`, `delivery.consentmanager.net` | consentmanager.net | cookie `__cmpconsentx`, `__cmpcvc` |
 | first-party `moove_gdpr_popup` cookie | GDPR Cookie Compliance (WordPress) | cookie `moove_gdpr_popup` |
+| classes `eu-cookie-compliance-*`, `drupalSettings.eu_cookie_compliance` | EU Cookie Compliance (Drupal) | cookies `cookie-agreed`, `cookie-agreed-categories`, `cookie-agreed-version`; `dataLayer` events `cookie_consent_post_pref_load`, `cookie_consent_update`, `cookie_consent_<category>`; the module pushes category events but no Google consent command unless its Consent Mode option is on |
 | `klaro` in script path | Klaro | cookie or localStorage `klaro` |
 | `tarteaucitron` in script path | tarteaucitron | cookie `tarteaucitron` |
 

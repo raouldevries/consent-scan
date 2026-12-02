@@ -2,7 +2,7 @@
    when the snapshot gives no uid. Does not reach into cross-origin iframes.
    For another language copy this file into .scan-tmp/ and edit LABELS. */
 () => {
-  const LABELS = ['Alles weigeren', 'Weigeren', 'Weiger', 'Alleen noodzakelijk', 'Alleen functioneel', 'Niet akkoord', 'Reject all', 'Reject', 'Decline', 'Deny', 'Only necessary'];
+  const LABELS = ['Alles weigeren', 'Weigeren', 'Weiger', 'Alleen noodzakelijk', 'Alleen functioneel', 'Ga verder met essentiële cookies', 'Alleen essentiële cookies', 'Essentiële cookies', 'Niet akkoord', 'Reject all', 'Reject', 'Decline', 'Deny', 'Only necessary', 'Essential only'];
   const all = (root, acc = []) => { for (const el of root.querySelectorAll('*')) { acc.push(el); if (el.shadowRoot) all(el.shadowRoot, acc); } return acc; };
   const vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const norm = s => (s || '').replace(/\s+/g, ' ').trim().toLowerCase();
